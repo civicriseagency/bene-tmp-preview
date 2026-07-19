@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClipForge Frame Review</title>
+<style>
+  :root {
+    --bg: #0d0f12;
+    --panel: #16191e;
+    --panel-2: #1d2127;
+    --border: #2a2f37;
+    --text: #e8eaed;
+    --muted: #9aa3ad;
+    --accent: #4f8ef7;
+    --accent-soft: rgba(79, 142, 247, 0.16);
+    --pin: #f7b84f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(13, 15, 18, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+  }
+  header h1 { font-size: 17px; font-weight: 650; letter-spacing: 0.2px; }
+  header .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .filters {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    padding: 12px 20px 4px;
+  }
+  .chip {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 12.5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .hint { padding: 6px 20px 0; font-size: 12px; color: var(--muted); }
+  .hint b { color: var(--pin); font-weight: 600; }
+  section { padding: 18px 20px 6px; }
+  section h2 {
+    font-size: 13px; font-weight: 650; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--muted);
+    margin-bottom: 4px;
+  }
+  section .meta { font-size: 12px; color: var(--muted); opacity: 0.75; margin-bottom: 12px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: zoom-in;
+    transition: border-color 0.15s, transform 0.15s;
+    position: relative;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card.pinned { border-color: var(--pin); box-shadow: 0 0 0 1px var(--pin); }
+  .card .frame {
+    aspect-ratio: 9 / 16;
+    background: #000;
+  }
+  .card.wide .frame { aspect-ratio: 16 / 9; }
+  .card img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .card .label {
+    padding: 8px 10px;
+    font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .card .label .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .label .res { color: var(--muted); font-size: 11px; flex-shrink: 0; }
+  .card .pinbtn {
+    position: absolute; top: 8px; right: 8px;
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(13, 15, 18, 0.75);
+    color: var(--muted);
+    font-size: 14px; line-height: 1;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .card:hover .pinbtn { opacity: 1; }
+  .card.pinned .pinbtn { opacity: 1; background: var(--pin); color: #000; border-color: var(--pin); }
+  .card.hidden { display: none; }
+  section.empty { display: none; }
+
+  /* Compare tray */
+  #tray {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    background: rgba(13, 15, 18, 0.95);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--pin);
+    padding: 10px 20px;
+    display: none;
+    align-items: center; gap: 12px;
+  }
+  #tray.show { display: flex; }
+  #tray .thumbs { display: flex; gap: 8px; flex: 1; overflow-x: auto; }
+  #tray .thumbs img {
+    height: 64px; border-radius: 6px; border: 1px solid var(--border);
+  }
+  #tray button {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 13px; font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #tray button.primary { background: var(--pin); color: #000; border-color: var(--pin); }
+
+  /* Overlay (lightbox + compare) */
+  #overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0, 0, 0, 0.94);
+    display: none;
+    flex-direction: column;
+  }
+  #overlay.show { display: flex; }
+  #overlay .bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px;
+    color: var(--muted); font-size: 13px;
+    flex-shrink: 0;
+  }
+  #overlay .bar .title { color: var(--text); font-weight: 600; }
+  #overlay .bar .close {
+    cursor: pointer; font-size: 22px; color: var(--muted);
+    background: none; border: none; padding: 4px 10px;
+  }
+  #overlay .bar .close:hover { color: var(--text); }
+  #overlay .stage {
+    flex: 1; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    gap: 16px;
+    padding: 0 20px 20px;
+  }
+  #overlay .stage .pane {
+    height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    min-width: 0;
+  }
+  #overlay .stage img {
+    max-height: calc(100% - 26px);
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+  }
+  #overlay .stage .cap { font-size: 12px; color: var(--muted); padding-top: 8px; }
+  #overlay .nav {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    background: rgba(255,255,255,0.08);
+    border: none; color: var(--text);
+    font-size: 26px; padding: 14px 12px;
+    cursor: pointer; border-radius: 8px;
+  }
+  #overlay .nav:hover { background: rgba(255,255,255,0.18); }
+  #overlay .nav.prev { left: 14px; }
+  #overlay .nav.next { right: 14px; }
+  #overlay.compare .nav { display: none; }
+  footer { padding: 24px 20px 100px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ClipForge Frame Review</h1>
+  <div class="sub">Layout variant previews &mdash; branch <code>claude/web-sprint-build-3vsrhc</code></div>
+</header>
+
+<div class="filters" id="filters"></div>
+<div class="hint">Click a frame to zoom &middot; hover and hit <b>+</b> to pin frames for side-by-side compare (up to 3)</div>
+
+<main id="main"></main>
+
+<footer>Generated from the frames in this repo &mdash; groups follow the commit history (v3 &rarr; fresh strain &rarr; camonly fix &rarr; cover-fill fullres).</footer>
+
+<div id="tray">
+  <div class="thumbs" id="trayThumbs"></div>
+  <button class="primary" id="compareBtn">Compare</button>
+  <button id="clearBtn">Clear</button>
+</div>
+
+<div id="overlay">
+  <div class="bar">
+    <span class="title" id="ovTitle"></span>
+    <button class="close" id="ovClose" title="Close (Esc)">&times;</button>
+  </div>
+  <div class="stage" id="ovStage"></div>
+  <button class="nav prev" id="ovPrev" title="Previous (&larr;)">&#8249;</button>
+  <button class="nav next" id="ovNext" title="Next (&rarr;)">&#8250;</button>
+</div>
+
+<script>
+const GROUPS = [
+  {
+    title: "Cover-fill fullres",
+    meta: "Latest pass — full-resolution 1080×1920 cover-fill renders",
+    frames: [
+      { file: "PREVIEW_SOLO_FLIP.png",       res: "1080×1920", tags: ["SOLO", "FLIP"] },
+      { file: "PREVIEW_SOLO_STACKED.png",    res: "1080×1920", tags: ["SOLO", "STACKED"] },
+      { file: "cv_FRESH_ACAD_SOLO.png",      res: "1080×1920", tags: ["ACAD", "SOLO"] },
+      { file: "cv_FRESH_CAMONLY_FLIP.png",   res: "1080×1920", tags: ["CAMONLY", "FLIP"] },
+      { file: "cv_FRESH_CAMONLY_STACKED.png",res: "1080×1920", tags: ["CAMONLY", "STACKED"] },
+    ],
+  },
+  {
+    title: "Camonly fix",
+    meta: "fx_ pass — camonly layout corrections",
+    frames: [
+      { file: "fx_FRESH_ACAD_SOLO.png",       res: "540×960", tags: ["ACAD", "SOLO"] },
+      { file: "fx_FRESH_CAMONLY_FLIP.png",    res: "540×960", tags: ["CAMONLY", "FLIP"] },
+      { file: "fx_FRESH_CAMONLY_STACKED.png", res: "540×960", tags: ["CAMONLY", "STACKED"] },
+    ],
+  },
+  {
+    title: "Fresh strain frames",
+    meta: "f_ pass — nine layout variants from the fresh strain",
+    frames: [
+      { file: "f_FRESH_ACAD_FULL.png",         res: "540×960", tags: ["ACAD"] },
+      { file: "f_FRESH_ACAD_SOLO.png",         res: "540×960", tags: ["ACAD", "SOLO"] },
+      { file: "f_FRESH_IRL_BLUR_H.png",        res: "540×960", tags: ["IRL"] },
+      { file: "f_FRESH_IRL_RAW_H.png",         res: "540×960", tags: ["IRL"] },
+      { file: "f_FRESH_IRL_RAW_V.png",         res: "540×960", tags: ["IRL"] },
+      { file: "f_FRESH_SOLOCAM_FLIP.png",      res: "540×960", tags: ["SOLOCAM", "FLIP"] },
+      { file: "f_FRESH_SOLOCAM_STACKED.png",   res: "540×960", tags: ["SOLOCAM", "STACKED"] },
+      { file: "f_FRESH_WATCHMODE_FLIP.png",    res: "540×960", tags: ["WATCHMODE", "FLIP"] },
+      { file: "f_FRESH_WATCHMODE_STACKED.png", res: "540×960", tags: ["WATCHMODE", "STACKED"] },
+    ],
+  },
+  {
+    title: "v3",
+    meta: "Earlier v3 pass",
+    frames: [
+      { file: "v3_flip.png",     res: "1080×1920", tags: ["FLIP"] },
+      { file: "v3_standard.png", res: "1080×1920", tags: ["STACKED"] },
+    ],
+  },
+  {
+    title: "Source",
+    meta: "Raw horizontal source frame",
+    frames: [
+      { file: "raw_frame.png", res: "1920×1080", tags: ["SOURCE"], wide: true },
+    ],
+  },
+];
+
+const ALL_TAGS = ["ACAD", "CAMONLY", "SOLOCAM", "WATCHMODE", "IRL", "SOLO", "FLIP", "STACKED"];
+const flat = [];
+GROUPS.forEach(g => g.frames.forEach(f => { f.group = g.title; flat.push(f); }));
+
+const main = document.getElementById("main");
+GROUPS.forEach((g, gi) => {
+  const sec = document.createElement("section");
+  sec.dataset.gi = gi;
+  sec.innerHTML = `<h2>${g.title}</h2><div class="meta">${g.meta}</div>`;
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  g.frames.forEach(f => {
+    const idx = flat.indexOf(f);
+    const card = document.createElement("div");
+    card.className = "card" + (f.wide ? " wide" : "");
+    card.dataset.idx = idx;
+    card.dataset.tags = f.tags.join(",");
+    card.innerHTML = `
+      <div class="frame"><img src="${f.file}" alt="${f.file}" loading="lazy"></div>
+      <div class="label"><span class="name" title="${f.file}">${f.file.replace(/\.png$/, "")}</span><span class="res">${f.res}</span></div>
+      <button class="pinbtn" title="Pin for compare">+</button>`;
+    card.querySelector(".frame").addEventListener("click", () => openLightbox(idx));
+    card.querySelector(".pinbtn").addEventListener("click", e => { e.stopPropagation(); togglePin(idx); });
+    grid.appendChild(card);
+  });
+  sec.appendChild(grid);
+  main.appendChild(sec);
+});
+
+/* Filters */
+const filtersEl = document.getElementById("filters");
+let activeTag = null;
+const allChip = document.createElement("span");
+allChip.className = "chip active";
+allChip.textContent = "All";
+allChip.addEventListener("click", () => setFilter(null));
+filtersEl.appendChild(allChip);
+ALL_TAGS.forEach(t => {
+  const c = document.createElement("span");
+  c.className = "chip";
+  c.dataset.tag = t;
+  c.textContent = t;
+  c.addEventListener("click", () => setFilter(activeTag === t ? null : t));
+  filtersEl.appendChild(c);
+});
+function setFilter(tag) {
+  activeTag = tag;
+  document.querySelectorAll(".chip").forEach(c =>
+    c.classList.toggle("active", tag === null ? c === allChip : c.dataset.tag === tag));
+  document.querySelectorAll(".card").forEach(card => {
+    const show = !tag || card.dataset.tags.split(",").includes(tag);
+    card.classList.toggle("hidden", !show);
+  });
+  document.querySelectorAll("section").forEach(sec => {
+    const visible = sec.querySelectorAll(".card:not(.hidden)").length > 0;
+    sec.classList.toggle("empty", !visible);
+  });
+}
+
+/* Pin & compare */
+let pinned = [];
+const tray = document.getElementById("tray");
+const trayThumbs = document.getElementById("trayThumbs");
+function togglePin(idx) {
+  const at = pinned.indexOf(idx);
+  if (at >= 0) pinned.splice(at, 1);
+  else {
+    if (pinned.length >= 3) pinned.shift();
+    pinned.push(idx);
+  }
+  renderPins();
+}
+function renderPins() {
+  document.querySelectorAll(".card").forEach(c =>
+    c.classList.toggle("pinned", pinned.includes(+c.dataset.idx)));
+  tray.classList.toggle("show", pinned.length > 0);
+  trayThumbs.innerHTML = pinned.map(i => `<img src="${flat[i].file}" alt="">`).join("");
+}
+document.getElementById("clearBtn").addEventListener("click", () => { pinned = []; renderPins(); });
+document.getElementById("compareBtn").addEventListener("click", () => { if (pinned.length) openCompare(); });
+
+/* Overlay */
+const overlay = document.getElementById("overlay");
+const ovStage = document.getElementById("ovStage");
+const ovTitle = document.getElementById("ovTitle");
+let lightboxIdx = null;
+function visibleIndices() {
+  return [...document.querySelectorAll(".card:not(.hidden)")].map(c => +c.dataset.idx);
+}
+function openLightbox(idx) {
+  lightboxIdx = idx;
+  overlay.classList.remove("compare");
+  overlay.classList.add("show");
+  render();
+  function render() {
+    const f = flat[lightboxIdx];
+    ovTitle.textContent = `${f.file}  ·  ${f.res}  ·  ${f.group}`;
+    ovStage.innerHTML = `<div class="pane"><img src="${f.file}" alt="${f.file}"></div>`;
+  }
+  overlay._render = render;
+}
+function step(dir) {
+  if (lightboxIdx === null || overlay.classList.contains("compare")) return;
+  const vis = visibleIndices();
+  if (!vis.length) return;
+  let pos = vis.indexOf(lightboxIdx);
+  if (pos < 0) pos = 0;
+  lightboxIdx = vis[(pos + dir + vis.length) % vis.length];
+  overlay._render();
+}
+function openCompare() {
+  lightboxIdx = null;
+  overlay.classList.add("compare", "show");
+  ovTitle.textContent = `Comparing ${pinned.length} frame${pinned.length > 1 ? "s" : ""}`;
+  ovStage.innerHTML = pinned.map(i => {
+    const f = flat[i];
+    return `<div class="pane"><img src="${f.file}" alt="${f.file}"><span class="cap">${f.file.replace(/\.png$/, "")}</span></div>`;
+  }).join("");
+}
+function closeOverlay() { overlay.classList.remove("show", "compare"); lightboxIdx = null; }
+document.getElementById("ovClose").addEventListener("click", closeOverlay);
+document.getElementById("ovPrev").addEventListener("click", () => step(-1));
+document.getElementById("ovNext").addEventListener("click", () => step(1));
+overlay.addEventListener("click", e => { if (e.target === overlay || e.target === ovStage) closeOverlay(); });
+document.addEventListener("keydown", e => {
+  if (!overlay.classList.contains("show")) return;
+  if (e.key === "Escape") closeOverlay();
+  else if (e.key === "ArrowLeft") step(-1);
+  else if (e.key === "ArrowRight") step(1);
+});
+</script>
+</body>
+</html>
